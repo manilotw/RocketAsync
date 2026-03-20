@@ -9,13 +9,14 @@ def get_frame_size(text):
     columns = max([len(line) for line in lines], default=0)
     return rows, columns
 
+
 def draw_frame(canvas, start_row, start_column, text, negative=False):
     rows_number, columns_number = canvas.getmaxyx()
-    
+
     for row, line in enumerate(text.splitlines(), round(start_row)):
         if row < 0 or row >= rows_number:
             continue
-            
+
         for column, symbol in enumerate(line, round(start_column)):
             if column < 0 or column >= columns_number:
                 continue
@@ -23,12 +24,13 @@ def draw_frame(canvas, start_row, start_column, text, negative=False):
                 continue
             if row == rows_number - 1 and column == columns_number - 1:
                 continue
-                
+
             symbol = symbol if not negative else ' '
             try:
                 canvas.addstr(row, column, symbol)
             except curses.error:
                 pass
+
 
 def load_frames():
     try:
@@ -39,6 +41,7 @@ def load_frames():
         return frame_1, frame_1, frame_2, frame_2
     except FileNotFoundError:
         return []
+
 
 def load_garbage_frames():
     garbage_frames = []
@@ -53,16 +56,24 @@ def load_garbage_frames():
                             garbage_frames.append(content)
                 except Exception:
                     continue
-    
+
     return garbage_frames
+
 
 async def sleep(tics=1):
     for _ in range(tics):
         await asyncio.sleep(0)
 
+
 def read_controls(canvas):
-    from constants import SPACE_KEY_CODE, LEFT_KEY_CODE, RIGHT_KEY_CODE, UP_KEY_CODE, DOWN_KEY_CODE
-    
+    from constants import (
+        SPACE_KEY_CODE,
+        LEFT_KEY_CODE,
+        RIGHT_KEY_CODE,
+        UP_KEY_CODE,
+        DOWN_KEY_CODE,
+    )
+
     rows_direction = columns_direction = 0
     space_pressed = False
 

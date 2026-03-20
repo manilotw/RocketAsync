@@ -2,9 +2,17 @@ import random
 import time
 import curses
 from explosion import explode
-from game_scenario import  get_garbage_delay_tics
+from game_scenario import get_garbage_delay_tics
 from utils import load_frames, load_garbage_frames, sleep
-from constants import SUBWINDOW_HEIGHT, SUBWINDOW_WIDTH, SPACE_KEY_CODE, LEFT_KEY_CODE, RIGHT_KEY_CODE, UP_KEY_CODE, DOWN_KEY_CODE
+from constants import (
+    SUBWINDOW_HEIGHT,
+    SUBWINDOW_WIDTH,
+    SPACE_KEY_CODE,
+    LEFT_KEY_CODE,
+    RIGHT_KEY_CODE,
+    UP_KEY_CODE,
+    DOWN_KEY_CODE,
+)
 from game_state import game_state
 from game_mechanics import (
     year_counter, fire, fly_garbage, animate_spaceship
@@ -12,31 +20,27 @@ from game_mechanics import (
 from ui import draw_subwindow, show_gameover, generate_stars
 
 
-
-
 async def fill_orbit_with_garbage(coroutines, canvas, max_x, garbage_frames):
     while True:
         delay = get_garbage_delay_tics(game_state.year)
-        
+
         if delay is None:
             await sleep(10)
             continue
-            
+
         await sleep(delay)
 
         garbage_count = 0
         for coroutine in coroutines:
             if coroutine.__name__ == 'fly_garbage':
                 garbage_count += 1
-        
-        if garbage_count < 5:  
+
+        if garbage_count < 5:
             garbage_frame = random.choice(garbage_frames)
             garbage_column = random.randint(1, max_x - 1)
-            garbage_coroutine = fly_garbage(canvas, garbage_column, garbage_frame)
+            garbage_coroutine = fly_garbage(
+                canvas, garbage_column, garbage_frame)
             coroutines.append(garbage_coroutine)
-
-
-
 
 
 def get_frame_size(text):
@@ -66,9 +70,6 @@ def draw_frame(canvas, start_row, start_column, text, negative=False):
             canvas.addstr(row, column, symbol)
 
 
-
-
-
 def read_controls(canvas):
     rows_direction = columns_direction = 0
     space_pressed = False
@@ -91,32 +92,42 @@ def read_controls(canvas):
     return rows_direction, columns_direction, space_pressed
 
 
-
-
 async def run_spaceship(coroutines, canvas, coordinates, frames):
     ship_height, ship_width = get_frame_size(frames[0])
-    burst_count = 0  
-    burst_size = 3   
-    shot_cooldown = 0  
-    burst_cooldown = 0  
+    burst_count = 0
+    burst_size = 3
+    shot_cooldown = 0
+    burst_cooldown = 0
     ship_alive = [True]
     game_over_shown = False
 
-    
-    rocket_coroutine = animate_spaceship(canvas, coordinates["row"], coordinates["column"], frames, coordinates, ship_alive)
+    rocket_coroutine = animate_spaceship(
+        canvas,
+        coordinates["row"],
+        coordinates["column"],
+        frames,
+        coordinates,
+        ship_alive,
+    )
     coroutines.append(rocket_coroutine)
-    
+
     while True:
         for obstacle in game_state.obstacles:
             if obstacle.has_collision(
-                coordinates["row"], 
-                coordinates["column"], 
-                ship_height, 
+                coordinates["row"],
+                coordinates["column"],
+                ship_height,
                 ship_width
             ) and ship_alive[0]:
                 ship_alive[0] = False
-                await explode(canvas, coordinates["row"], coordinates["column"], get_frame_size, draw_frame)
-                
+                await explode(
+                    canvas,
+                    coordinates["row"],
+                    coordinates["column"],
+                    get_frame_size,
+                    draw_frame,
+                )
+
         if not ship_alive[0] and not game_over_shown:
             canvas.clear()
             canvas.border()
@@ -124,28 +135,34 @@ async def run_spaceship(coroutines, canvas, coordinates, frames):
                 if coroutine != rocket_coroutine:
                     try:
                         coroutine.send(None)
-                    except:
+                    except StopIteration:
                         pass
             await show_gameover(canvas)
             game_over_shown = True
             canvas.refresh()
             await sleep(50)
             return
-            
+
         await sleep(1)
 
-        if coordinates["space"] and burst_cooldown <= 0 and burst_count == 0 and ship_alive[0]:
-            burst_count = burst_size 
-            shot_cooldown = 0  
+        if (
+            coordinates["space"]
+            and burst_cooldown <= 0
+            and burst_count == 0
+            and ship_alive[0]
+        ):
+            burst_count = burst_size
+            shot_cooldown = 0
 
         if burst_count > 0 and shot_cooldown <= 0 and ship_alive[0]:
-            fire_coroutine = fire(canvas, coordinates["row"], coordinates["column"], -1)
+            fire_coroutine = fire(
+                canvas, coordinates["row"], coordinates["column"], -1)
             coroutines.append(fire_coroutine)
-            burst_count -= 1  
-            shot_cooldown = 3  
+            burst_count -= 1
+            shot_cooldown = 3
 
             if burst_count == 0:
-                burst_cooldown = 15  
+                burst_cooldown = 15
 
         if shot_cooldown > 0:
             shot_cooldown -= 1
@@ -153,32 +170,28 @@ async def run_spaceship(coroutines, canvas, coordinates, frames):
             burst_cooldown -= 1
 
 
-
-
-
 def draw(canvas):
     coroutines = []
-    
+
     curses.noecho()
     curses.cbreak()
     curses.curs_set(0)
     canvas.keypad(True)
     canvas.nodelay(True)
-    
+
     canvas.clear()
     canvas.border()
     canvas.refresh()
-    
+
     max_y, max_x = canvas.getmaxyx()
     max_y -= 2
     max_x -= 2
-    centre_x = max_x // 2 
+    centre_x = max_x // 2
     centre_y = max_y // 2
-    
+
     ship_frames = load_frames()
     garbage_frames = load_garbage_frames()
     coordinates = {'column': centre_x, "row": centre_y, "space": False}
-
 
     exclusion_zone = {
         'begin_y': max_y + 2 - SUBWINDOW_HEIGHT - 1,
@@ -191,13 +204,14 @@ def draw(canvas):
 
     year_coroutine = year_counter()
     score_coroutine = draw_subwindow(canvas, game_state)
-    garbage_coroutine = fill_orbit_with_garbage(coroutines, canvas, max_x, garbage_frames)
-    spaceship_coroutine = run_spaceship(coroutines, canvas, coordinates, ship_frames)
-
+    garbage_coroutine = fill_orbit_with_garbage(
+        coroutines, canvas, max_x, garbage_frames)
+    spaceship_coroutine = run_spaceship(
+        coroutines, canvas, coordinates, ship_frames)
 
     coroutines.extend([
-        garbage_coroutine, 
-        spaceship_coroutine, 
+        garbage_coroutine,
+        spaceship_coroutine,
         score_coroutine,
         year_coroutine
     ])
@@ -211,7 +225,7 @@ def draw(canvas):
                 coroutine.send(None)
             except StopIteration:
                 coroutines.remove(coroutine)
-            
+
         time.sleep(0.1)
         canvas.refresh()
 
